@@ -134,11 +134,13 @@ $response = $vox->lid()
     ->languageList(                   // Restrict to specific languages
         LanguageList::create()
             ->add('fre')
-            ->add('eng-usa')
-            ->add('eng-gbr')
+            ->add('eng-usa', 30)      // Optional weight (prior): "eng-usa 30"
+            ->add('eng-gbr', 5)
     )
     ->run();
 ```
+
+Weights can also be given as string keys: `LanguageList::from(['und' => 5, 'spa' => 30, 'fre'])`.
 
 Or use an existing language list file:
 

@@ -1,5 +1,38 @@
 # Changelog
 
+## 3.1.0
+
+### Nouveautés
+
+**`LanguageList` : poids par langue**
+
+Chaque langue peut recevoir un poids (*prior*), écrit après le code dans le fichier de liste de langues (`llfile` / `-m`) :
+
+```php
+LanguageList::create()
+    ->add('spa', 30)
+    ->add('eng', 30)
+    ->add('fre');                       // sans poids, comme avant
+
+LanguageList::from(['und' => 5, 'spa' => 30, 'fre']); // clé = code, valeur = poids
+```
+
+Produit :
+
+```
+spa 30
+eng 30
+fre
+```
+
+- `weights()` renvoie les poids par code (`null` sans poids).
+- Un poids négatif ou non fini lève une `InvalidArgumentException`.
+- Sans poids, le fichier généré est identique à celui des versions précédentes.
+
+Tests : `php tests/LanguageListTest.php`.
+
+---
+
 ## 3.0.0
 
 ### Rupture de compatibilité

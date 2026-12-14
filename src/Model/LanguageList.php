@@ -5,14 +5,17 @@ declare(strict_types=1);
 namespace Vocapia\Voxsigma\Model;
 
 /**
- * Builder for language list file (one language code per line).
+ * Builder for language list file: one language code per line, with an
+ * optional weight (prior) after a space.
  *
  * @example
  * ```php
  * $languages = LanguageList::create()
  *     ->add('fre')
- *     ->add('eng-usa')
- *     ->add('eng-gbr');
+ *     ->add('eng-usa', 30)
+ *     ->add('spa', 30);
+ *
+ * $languages = LanguageList::from(['und' => 5, 'eng' => 30, 'fre']);
  * ```
  */
 final class LanguageList
@@ -20,7 +23,7 @@ final class LanguageList
     /** @var string[] */
     private array $languages = [];
 
-    /** @var array<string, true> Track added languages to prevent duplicates */
+    /** @var array<string, int|float|null> Weight by language, also prevents duplicates */
     private array $addedLanguages = [];
 
     public static function create(): self
@@ -31,7 +34,9 @@ final class LanguageList
     /**
      * Create from an array of language codes (duplicates are silently ignored).
      *
-     * @param string[] $languages
+     * A string key gives a weighted language: ['eng' => 30, 'fre'].
+     *
+     * @param array<int|string, string|int|float> $languages
      */
     public static function from(array $languages): self
     {
@@ -41,17 +46,22 @@ final class LanguageList
     }
 
     /**
-     * Add a language code (duplicates are silently ignored).
+     * Add a language code (duplicates are silently ignored, first weight kept).
      *
      * @param string $language Language code (e.g., 'fre', 'eng-usa')
+     * @param int|float|null $weight Optional weight (prior), written after the code
      */
-    public function add(string $language): self
+    public function add(string $language, int|float|null $weight = null): self
     {
-        if (isset($this->addedLanguages[$language])) {
+        if (array_key_exists($language, $this->addedLanguages)) {
             return $this;
         }
 
-        $this->addedLanguages[$language] = true;
+        if ($weight !== null && (!is_finite((float) $weight) || $weight < 0)) {
+            throw new \InvalidArgumentException(sprintf('Invalid weight for %s: %s', $language, $weight));
+        }
+
+        $this->addedLanguages[$language] = $weight;
         $this->languages[] = $language;
         return $this;
     }
@@ -59,12 +69,21 @@ final class LanguageList
     /**
      * Add multiple language codes (duplicates are silently ignored).
      *
-     * @param string[] $languages
+     * A string key gives a weighted language: ['eng' => 30, 'fre'].
+     *
+     * @param array<int|string, string|int|float> $languages
      */
     public function addMany(array $languages): self
     {
-        foreach ($languages as $language) {
-            $this->add($language);
+        foreach ($languages as $key => $value) {
+            if (is_string($key)) {
+                if (!is_int($value) && !is_float($value)) {
+                    throw new \InvalidArgumentException(sprintf('Invalid weight for %s', $key));
+                }
+                $this->add($key, $value);
+            } else {
+                $this->add((string) $value);
+            }
         }
         return $this;
     }
@@ -77,6 +96,16 @@ final class LanguageList
     public function all(): array
     {
         return $this->languages;
+    }
+
+    /**
+     * Get the weights, by language code (null when no weight was given).
+     *
+     * @return array<string, int|float|null>
+     */
+    public function weights(): array
+    {
+        return $this->addedLanguages;
     }
 
     /**
@@ -96,11 +125,16 @@ final class LanguageList
     }
 
     /**
-     * Convert to file content (one language per line).
+     * Convert to file content (one language per line, followed by its weight if any).
      */
     public function toFileContent(): string
     {
-        return implode("\n", $this->languages) . "\n";
+        $lines = [];
+        foreach ($this->languages as $language) {
+            $weight = $this->addedLanguages[$language];
+            $lines[] = $weight === null ? $language : $language . ' ' . $weight;
+        }
+        return implode("\n", $lines) . "\n";
     }
 
     /**
